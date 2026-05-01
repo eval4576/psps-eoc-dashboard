@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>PSPS EOC · Decision Intelligence · Eddie Valdivia</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Barlow+Condensed:wght@300;400;500;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  /* Core palette — aerospace dark */
+  --void:#050810;
+  --bg:#080c14;
+  --s1:#0c1220;
+  --s2:#101828;
+  --s3:#152030;
+  --s4:#1a2840;
+
+  /* Borders */
+  --b0:rgba(255,255,255,.03);
+  --b1:rgba(255,255,255,.06);
+  --b2:rgba(255,255,255,.10);
+  --b3:rgba(255,255,255,.16);
+
+  /* Status */
+  --red:#ff4545;
+  --red-d:#c02828;
+  --red-glow:rgba(255,69,69,.18);
+  --amber:#f5a623;
+  --amber-d:#c07a10;
+  --amber-glow:rgba(245,166,35,.14);
+  --green:#2ecc8a;
+  --green-glow:rgba(46,204,138,.12);
+  --blue:#4db8ff;
+  --blue-glow:rgba(77,184,255,.12);
+  --violet:#a78bfa;
+
+  /* Text */
+  --t0:#f0f6ff;
+  --t1:#8ba8c8;
+  --t2:#4a6480;
+  --t3:#2a3d55;
+
+  /* Fonts */
+  --mono:'JetBrains Mono',monospace;
+  --cond:'Barlow Condensed',sans-serif;
+  --body:'Barlow',sans-serif;
+
+  /* Timing */
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--void);
+  color:var(--t0);
+  font-family:var(--body);
+  font-size:13px;
+  line-height:1.5;
+}
+
+/* ── NOISE TEXTURE ── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity:.025;
+  pointer-events:none;z-index:9999;
+}
+
+/* ── GRID OVERLAY ── */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(77,184,255,.02) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(77,184,255,.02) 1px,transparent 1px);
+  background-size:48px 48px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── CHROME TOPBAR ── */
+.topbar{
+  position:relative;z-index:100;
+  display:flex;align-items:center;
+  height:48px;
+  background:var(--s1);
+  border-bottom:1px solid var(--b2);
+  padding:0 20px;
+  gap:16px;
+}
+.topbar::after{
+  content:'';
+  position:absolute;bottom:0;left:0;right:0;
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);
+  opacity:.3;
+}
+
+.tb-logo{
+  font-family:var(--cond);
+  font-size:13px;font-weight:700;
+  letter-spacing:.2em;
+  color:var(--t0);
+  text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;
+}
+.tb-logo-mark{
+  width:20px;height:20px;
+  border:1.5px solid var(--blue);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.tb-logo-mark::before{
+  content:'';
+  width:6px;height:6px;
+  background:var(--blue);
+  animation:inner-pulse 2s ease-in-out infinite;
+}
+@keyframes inner-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.6)}}
+
+.tb-divider{width:1px;height:20px;background:var(--b3)}
+
+.tb-title{
+  font-family:var(--cond);
+  font-size:11px;font-weight:500;
+  letter-spacing:.15em;
+  color:var(--t1);
+  text-transform:uppercase;
+}
+
+.tb-right{display:flex;align-items:center;gap:20px;margin-left:auto}
+
+.tb-event{
+  font-family:var(--mono);font-size:10px;
+  color:var(--t2);letter-spacing:.05em;
+}
+.tb-event span{color:var(--amber);font-weight:500}
+
+.eoc-status{
+  display:flex;align-items:center;gap:7px;
+  padding:4px 10px;
+  border:1px solid rgba(255,69,69,.35);
+  background:rgba(255,69,69,.06);
+}
+.eoc-dot{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--red);
+  box-shadow:0 0 6px var(--red);
+  animation:live 1.2s ease-in-out infinite;
+}
+@keyframes live{0%,100%{opacity:1}50%{opacity:.3}}
+.eoc-label{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.15em;color:var(--red)}
+
+.clock{
+  font-family:var(--mono);font-size:12px;font-weight:500;
+  color:var(--t0);letter-spacing:.08em;
+  min-width:80px;text-align:right;
+}
+
+/* ── ALERT STRIP ── */
+.alert-strip{
+  position:relative;z-index:100;
+  background:linear-gradient(90deg,rgba(255,69,69,.1) 0%,rgba(255,69,69,.05) 60%,transparent);
+  border-bottom:1px solid rgba(255,69,69,.2);
+  display:flex;align-items:center;
+  height:30px;padding:0 20px;gap:12px;
+  overflow:hidden;
+}
+.alert-strip::before{
+  content:'';
+  position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--red);
+}
+.alert-chip{
+  font-family:var(--cond);font-size:10px;font-weight:700;
+  letter-spacing:.15em;color:var(--red);
+  text-transform:uppercase;flex-shrink:0;
+}
+.alert-ticker{
+  font-family:var(--mono);font-size:10px;
+  color:rgba(255,160,160,.8);letter-spacing:.03em;
+  flex:1;overflow:hidden;white-space:nowrap;
+  mask-image:linear-gradient(90deg,transparent,black 5%,black 90%,transparent);
+}
+.ticker-inner{
+  display:inline-block;
+  animation:ticker 28s linear infinite;
+}
+@keyframes ticker{0%{transform:translateX(60%)}100%{transform:translateX(-100%)}}
+.alert-elapsed{
+  font-family:var(--mono);font-size:10px;
+  color:var(--t2);flex-shrink:0;
+}
+
+/* ── SHELL ── */
+.shell{
+  position:relative;z-index:1;
+  display:grid;
+  grid-template-columns:252px 1fr 272px;
+  height:calc(100vh - 78px);
+}
+
+/* ── PANELS ── */
+.panel{
+  background:var(--s1);
+  border-right:1px solid var(--b1);
+  overflow-y:auto;
+  overflow-x:hidden;
+}
+.panel:last-child{border-right:none;border-left:1px solid var(--b1)}
+.panel::-webkit-scrollbar{width:3px}
+.panel::-webkit-scrollbar-thumb{background:var(--b3)}
+
+.main{
+  background:var(--bg);
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:16px 18px;
+}
+.main::-webkit-scrollbar{width:3px}
+.main::-webkit-scrollbar-thumb{background:var(--b3)}
+
+/* ── PANEL HEADER ── */
+.p-hdr{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;
+  height:36px;padding:0 14px;
+  background:var(--s1);
+  border-bottom:1px solid var(--b1);
+}
+.p-hdr-title{
+  font-family:var(--cond);font-size:10px;font-weight:600;
+  letter-spacing:.18em;color:var(--t2);text-transform:uppercase;
+}
+.p-hdr-badge{
+  font-family:var(--mono);font-size:9px;
+  color:var(--t3);
+  background:var(--s3);
+  padding:2px 6px;
+  border:1px solid var(--b1);
+}
+
+/* ── SECTION LABEL ── */
+.sec{
+  font-family:var(--cond);font-size:9px;font-weight:600;
+  letter-spacing:.22em;color:var(--t2);text-transform:uppercase;
+  padding-bottom:8px;margin-bottom:10px;
+  border-bottom:1px solid var(--b1);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sec-meta{font-family:var(--mono);font-size:9px;color:var(--t3);letter-spacing:.04em;font-weight:400}
+
+/* ── KPI CARDS ── */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+
+.kpi{
+  background:var(--s1);
+  border:1px solid var(--b1);
+  padding:12px 14px;
+  position:relative;overflow:hidden;
+  transition:border-color .2s;
+  cursor:default;
+}
+.kpi::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:2px;
+  transition:opacity .2s;
+}
+.kpi-critical::before{background:linear-gradient(90deg,var(--red),var(--red-d));box-shadow:0 0 12px var(--red-glow)}
+.kpi-warn::before{background:linear-gradient(90deg,var(--amber),var(--amber-d))}
+.kpi-info::before{background:linear-gradient(90deg,var(--blue),#2a7ab0)}
+.kpi-ok::before{background:linear-gradient(90deg,var(--green),#1a9060)}
+
+.kpi:hover{border-color:var(--b3)}
+
+.kpi-label{
+  font-family:var(--cond);font-size:9px;font-weight:600;
+  letter-spacing:.16em;color:var(--t2);text-transform:uppercase;
+  margin-bottom:6px;
+}
+.kpi-val{
+  font-family:var(--cond);font-size:32px;font-weight:700;
+  line-height:1;letter-spacing:-.01em;
+  margin-bottom:4px;
+}
+.kpi-val.critical{color:var(--red);text-shadow:0 0 20px rgba(255,69,69,.4)}
+.kpi-val.warn{color:var(--amber);text-shadow:0 0 20px rgba(245,166,35,.3)}
+.kpi-val.info{color:var(--blue)}
+.kpi-val.caution{color:#ffcc44;text-shadow:0 0 20px rgba(255,204,68,.3)}
+.kpi-sub{font-family:var(--mono);font-size:9px;color:var(--t2);line-height:1.4}
+.kpi-trend{
+  position:absolute;right:12px;top:12px;
+  font-family:var(--mono);font-size:9px;color:var(--t3);
+}
+
+/* ── RISK GAUGES ── */
+.gauge-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+
+.gauge-card{
+  background:var(--s1);border:1px solid var(--b1);
+  padding:14px;position:relative;overflow:hidden;
+}
+.gauge-title{
+  font-family:var(--cond);font-size:9px;font-weight:600;
+  letter-spacing:.15em;color:var(--t2);text-transform:uppercase;
+  margin-bottom:12px;
+}
+
+.gauge-wrap{display:flex;align-items:center;gap:14px}
+.gauge-svg{flex-shrink:0}
+
+.gauge-info{flex:1}
+.gauge-score{
+  font-family:var(--cond);font-size:36px;font-weight:700;
+  line-height:1;letter-spacing:-.02em;
+}
+.gauge-grade{
+  font-family:var(--cond);font-size:11px;font-weight:600;
+  letter-spacing:.12em;margin-top:2px;
+}
+.gauge-params{margin-top:8px;display:flex;flex-direction:column;gap:3px}
+.gauge-param{
+  display:flex;justify-content:space-between;align-items:center;
+}
+.gauge-param-k{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.gauge-param-v{font-family:var(--mono);font-size:9px;font-weight:500}
+
+/* ── MITIGATION ── */
+.mit-card{
+  background:var(--s1);border:1px solid var(--b1);
+  padding:14px;margin-bottom:14px;
+}
+.mit-rows{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.mit-row{display:flex;align-items:center;gap:10px}
+.mit-bar-wrap{flex:1;height:4px;background:var(--b1);position:relative;overflow:hidden}
+.mit-bar{height:100%;background:var(--green);transform-origin:left;animation:grow .8s var(--ease) forwards}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.mit-label{font-family:var(--mono);font-size:9px;color:var(--t1);width:140px;flex-shrink:0}
+.mit-val{font-family:var(--cond);font-size:11px;font-weight:600;color:var(--green);width:80px;text-align:right;flex-shrink:0}
+
+/* ── MAP ── */
+.map-card{
+  background:var(--s1);border:1px solid var(--b1);
+  margin-bottom:14px;position:relative;overflow:hidden;
+}
+.map-canvas{width:100%;height:240px;display:block}
+.map-overlay{
+  position:absolute;bottom:10px;left:10px;
+  display:flex;gap:10px;
+  background:rgba(5,8,16,.9);
+  border:1px solid var(--b2);
+  padding:6px 10px;
+  backdrop-filter:blur(4px);
+}
+.map-leg{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;color:var(--t1)}
+.map-dot{width:7px;height:7px;border-radius:50%}
+.map-corner{
+  position:absolute;top:8px;right:10px;
+  font-family:var(--mono);font-size:9px;color:var(--t2);
+  letter-spacing:.04em;
+}
+
+/* ── TIMELINE ── */
+.tl-card{
+  background:var(--s1);border:1px solid var(--b1);
+  padding:14px;margin-bottom:14px;
+}
+.tl-track{position:relative;height:56px;margin:12px 0 4px}
+.tl-bg{position:absolute;top:20px;left:0;right:0;height:12px;background:var(--s3)}
+.tl-segment{
+  position:absolute;top:20px;height:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:8px;font-weight:700;
+  letter-spacing:.04em;overflow:hidden;white-space:nowrap;
+}
+.tl-tick{
+  position:absolute;top:36px;
+  font-family:var(--mono);font-size:8px;color:var(--t2);
+  transform:translateX(-50%);
+}
+.tl-now-line{
+  position:absolute;top:8px;bottom:0;width:1px;
+  background:var(--amber);left:60%;
+  box-shadow:0 0 8px var(--amber);
+}
+.tl-now-label{
+  position:absolute;top:-1px;left:50%;transform:translateX(-50%);
+  font-family:var(--mono);font-size:8px;font-weight:700;
+  color:var(--amber);white-space:nowrap;
+  background:var(--bg);padding:0 4px;
+}
+.tl-compliance{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--b1);
+}
+.tl-comp-note{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.tl-comp-status{font-family:var(--cond);font-size:10px;font-weight:600;letter-spacing:.1em;color:var(--amber)}
+
+/* ── HISTORICAL CHART ── */
+.hist-card{
+  background:var(--s1);border:1px solid var(--b1);padding:14px;
+}
+.hist-bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:10px;padding-bottom:2px}
+.h-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;flex:1}
+.h-bar{
+  width:100%;min-height:2px;
+  position:relative;cursor:pointer;
+  transition:filter .15s;
+}
+.h-bar:hover{filter:brightness(1.3)}
+.h-bar::after{
+  content:attr(data-tip);
+  position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:var(--s4);border:1px solid var(--b3);
+  padding:3px 7px;font-family:var(--mono);font-size:9px;color:var(--t0);
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;
+  z-index:50;
+}
+.h-bar:hover::after{opacity:1}
+.h-label{font-family:var(--mono);font-size:8px;color:var(--t2);text-align:center;white-space:nowrap}
+
+/* ── CIRCUIT LIST ── */
+.c-item{
+  padding:10px 14px;
+  border-bottom:1px solid var(--b0);
+  cursor:pointer;
+  position:relative;
+  transition:background .12s;
+  display:flex;flex-direction:column;gap:5px;
+}
+.c-item::before{
+  content:'';
+  position:absolute;left:0;top:0;bottom:0;width:0;
+  transition:width .15s var(--ease);
+}
+.c-item:hover,.c-item.active{background:var(--s2)}
+.c-item.active::before{width:2px}
+.c-item.s-de::before{background:var(--red);box-shadow:2px 0 8px var(--red-glow)}
+.c-item.s-watch::before{background:var(--amber)}
+.c-item.s-monitor::before{background:var(--blue)}
+.c-item.s-clear::before{background:var(--green)}
+
+.c-row1{display:flex;align-items:center;justify-content:space-between}
+.c-name{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--t0);letter-spacing:.04em}
+.c-badge{
+  font-family:var(--cond);font-size:9px;font-weight:700;
+  padding:2px 6px;letter-spacing:.1em;text-transform:uppercase;
+}
+.cb-de{background:rgba(255,69,69,.12);color:var(--red);border:1px solid rgba(255,69,69,.25)}
+.cb-watch{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.22)}
+.cb-monitor{background:rgba(77,184,255,.08);color:var(--blue);border:1px solid rgba(77,184,255,.2)}
+.cb-clear{background:rgba(46,204,138,.07);color:var(--green);border:1px solid rgba(46,204,138,.18)}
+
+.c-meta{display:flex;gap:10px;font-family:var(--mono);font-size:9px;color:var(--t2)}
+.c-meta span{display:flex;align-items:center;gap:3px}
+
+.c-spark{height:2px;background:var(--b1);overflow:hidden}
+.c-spark-fill{height:100%;transition:width .5s var(--ease)}
+
+/* ── DETAIL PANEL ── */
+.d-section{padding:12px 14px;border-bottom:1px solid var(--b1)}
+.d-title{
+  font-family:var(--cond);font-size:9px;font-weight:600;
+  letter-spacing:.18em;color:var(--t2);text-transform:uppercase;
+  margin-bottom:8px;
+}
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.d-field{background:var(--s2);padding:7px 9px}
+.d-key{font-family:var(--mono);font-size:8px;color:var(--t2);margin-bottom:2px;letter-spacing:.04em}
+.d-val{font-family:var(--cond);font-size:15px;font-weight:600;letter-spacing:.02em;line-height:1}
+
+/* ── ACTION BUTTONS ── */
+.actions{padding:10px 14px;display:flex;flex-direction:column;gap:5px}
+.act{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 11px;
+  border:1px solid var(--b2);
+  background:transparent;
+  color:var(--t1);
+  font-family:var(--mono);font-size:10px;
+  cursor:pointer;
+  transition:all .15s;
+  text-align:left;
+  width:100%;
+  letter-spacing:.02em;
+}
+.act:hover{background:var(--s3);border-color:var(--b3);color:var(--t0)}
+.act-icon{width:14px;height:14px;flex-shrink:0;opacity:.7}
+.act.act-primary{
+  border-color:rgba(255,69,69,.35);
+  background:rgba(255,69,69,.07);
+  color:var(--red);
+}
+.act.act-primary:hover{background:rgba(255,69,69,.14);border-color:rgba(255,69,69,.5)}
+.act.act-warn{
+  border-color:rgba(245,166,35,.3);
+  background:rgba(245,166,35,.06);
+  color:var(--amber);
+}
+.act.act-warn:hover{background:rgba(245,166,35,.12)}
+
+/* ── COMPLIANCE ── */
+.comp-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:8px 14px;border-bottom:1px solid var(--b0);
+}
+.comp-indicator{
+  width:14px;height:14px;flex-shrink:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:8px;font-weight:700;margin-top:1px;
+}
+.ci-pass{background:rgba(46,204,138,.2);color:var(--green);border:1px solid rgba(46,204,138,.35)}
+.ci-fail{background:rgba(255,69,69,.2);color:var(--red);border:1px solid rgba(255,69,69,.35)}
+.ci-pend{background:rgba(245,166,35,.15);color:var(--amber);border:1px solid rgba(245,166,35,.3)}
+.comp-body{flex:1}
+.comp-label{font-size:11px;color:var(--t1);line-height:1.3;margin-bottom:2px}
+.comp-note{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.comp-stat{
+  font-family:var(--cond);font-size:10px;font-weight:700;
+  letter-spacing:.1em;flex-shrink:0;margin-top:1px;
+}
+.cs-p{color:var(--green)}.cs-f{color:var(--red)}.cs-n{color:var(--amber)}
+
+/* ── NOTIF LOG ── */
+.notif{
+  padding:9px 14px;
+  border-bottom:1px solid var(--b0);
+  border-left:2px solid transparent;
+  transition:background .12s;
+}
+.notif:hover{background:var(--s2)}
+.notif.n-alert{border-left-color:var(--red)}
+.notif.n-warn{border-left-color:var(--amber)}
+.notif.n-ok{border-left-color:var(--green)}
+.notif.n-info{border-left-color:var(--blue)}
+.notif-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
+.notif-tag{font-family:var(--cond);font-size:9px;font-weight:700;letter-spacing:.12em}
+.nt-alert{color:var(--red)}.nt-warn{color:var(--amber)}.nt-ok{color:var(--green)}.nt-info{color:var(--blue)}
+.notif-time{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.notif-body{font-size:11px;color:var(--t1);line-height:1.4;margin-bottom:2px}
+.notif-detail{font-family:var(--mono);font-size:9px;color:var(--t2)}
+
+/* ── PORTFOLIO NOTE ── */
+.portfolio{
+  position:fixed;bottom:14px;right:14px;z-index:200;
+  background:var(--s2);
+  border:1px solid var(--b2);
+  border-left:2px solid var(--blue);
+  padding:8px 12px;
+  max-width:220px;
+  backdrop-filter:blur(8px);
+}
+.portfolio-name{font-family:var(--cond);font-size:10px;font-weight:600;letter-spacing:.1em;color:var(--blue);margin-bottom:2px}
+.portfolio-desc{font-family:var(--mono);font-size:8px;color:var(--t2);line-height:1.5}
+
+/* ── FADE IN ── */
+.kpi,.gauge-card,.map-card,.tl-card,.hist-card,.mit-card{
+  animation:fadein .5s var(--ease) both;
+}
+.kpi:nth-child(1){animation-delay:.05s}
+.kpi:nth-child(2){animation-delay:.1s}
+.kpi:nth-child(3){animation-delay:.15s}
+.kpi:nth-child(4){animation-delay:.2s}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="tb-logo">
+    <div class="tb-logo-mark"></div>
+    PG&amp;E CWSP
+  </div>
+  <div class="tb-divider"></div>
+  <div class="tb-title">EOC Decision Intelligence · PSPS Event Monitor</div>
+  <div class="tb-right">
+    <div class="tb-event">Event <span>#2024-OCT-17</span> · T+06:42:18</div>
+    <div class="eoc-status">
+      <div class="eoc-dot"></div>
+      <div class="eoc-label">EOC Activated · PSPS Watch</div>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- ALERT STRIP -->
+<div class="alert-strip">
+  <div class="alert-chip">⚠ Red Flag Warning</div>
+  <div class="alert-ticker">
+    <span class="ticker-inner">
+      NWS Issued · North Bay Mountains / Diablo Range · Winds 35–55 mph gusting 75+ · Relative Humidity &lt;10% · Duration 18–36 hrs · mFPC threshold exceeded on 16 Time-Places · EOC Commander notified · Grid Operations on standby
+    </span>
+  </div>
+  <div class="alert-elapsed" id="elapsed">T+06:42:18</div>
+</div>
+
+<!-- MAIN SHELL -->
+<div class="shell">
+
+  <!-- LEFT PANEL: CIRCUIT LIST -->
+  <div class="panel">
+    <div class="p-hdr">
+      <div class="p-hdr-title">Time-Place Status</div>
+      <div class="p-hdr-badge">16 TPs</div>
+    </div>
+    <div id="circuitList"></div>
+  </div>
+
+  <!-- CENTER: MAIN CONTENT -->
+  <div class="main">
+
+    <!-- KPIs -->
+    <div class="sec" style="margin-bottom:10px">
+      <span>Event Overview — Oct 17–20, 2024 PSPS</span>
+      <span class="sec-meta">Source: PG&amp;E Post-Event Report · CPUC Filing</span>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi kpi-critical">
+        <div class="kpi-label">Customers De-Energized</div>
+        <div class="kpi-val critical" id="kpi-cust">17,367</div>
+        <div class="kpi-sub">Active service points · 16 Time-Places</div>
+        <div class="kpi-trend">OCT 17–20</div>
+      </div>
+      <div class="kpi kpi-warn">
+        <div class="kpi-label">Time-Places (TPs)</div>
+        <div class="kpi-val warn">16</div>
+        <div class="kpi-sub">Geographically coherent grid zones</div>
+      </div>
+      <div class="kpi kpi-info">
+        <div class="kpi-label">MBL / AFN Customers</div>
+        <div class="kpi-val caution">847</div>
+        <div class="kpi-sub">3-channel outreach · Resources deployed</div>
+      </div>
+      <div class="kpi kpi-ok">
+        <div class="kpi-label">Notifications Sent</div>
+        <div class="kpi-val info">41,293</div>
+        <div class="kpi-sub" style="color:rgba(255,120,120,.8)">222 pre-event failures · CPUC review req.</div>
+      </div>
+    </div>
+
+    <!-- RISK-BENEFIT GAUGES -->
+    <div class="sec">
+      <span>Risk-Benefit Analysis</span>
+      <span class="sec-meta">CPUC D.19-05-042 · Technosylva / FPI / CFPD Model</span>
+    </div>
+
+    <div class="gauge-row" style="margin-bottom:10px">
+      <!-- WILDFIRE RISK GAUGE -->
+      <div class="gauge-card">
+        <div class="gauge-title">Wildfire Risk Score · Catastrophic Fire Probability</div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" width="110" height="70" viewBox="0 0 110 70">
+            <defs>
+              <linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#2ecc8a"/>
+                <stop offset="40%" stop-color="#f5a623"/>
+                <stop offset="100%" stop-color="#ff4545"/>
+              </linearGradient>
+            </defs>
+            <!-- Track -->
+            <path d="M10 65 A50 50 0 0 1 100 65" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10" stroke-linecap="round"/>
+            <!-- Fill — 87% = 157 degrees of 180 -->
+            <path d="M10 65 A50 50 0 0 1 100 65" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="157" stroke-dashoffset="20" style="transition:stroke-dashoffset 1s ease"/>
+            <!-- Needle -->
+            <line x1="55" y1="65" x2="17" y2="24" stroke="#ff4545" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="55" cy="65" r="4" fill="#ff4545"/>
+            <!-- Labels -->
+            <text x="8" y="76" font-family="JetBrains Mono" font-size="8" fill="rgba(255,255,255,.3)">0</text>
+            <text x="97" y="76" font-family="JetBrains Mono" font-size="8" fill="rgba(255,255,255,.3)">100</text>
+          </svg>
+          <div class="gauge-info">
+            <div class="gauge-score" style="color:var(--red);text-shadow:0 0 20px rgba(255,69,69,.4)">87</div>
+            <div class="gauge-grade" style="color:var(--red);letter-spacing:.12em">CRITICAL</div>
+            <div class="gauge-params">
+              <div class="gauge-param">
+                <span class="gauge-param-k">mFPC</span>
+                <span class="gauge-param-v" style="color:var(--red)">EXCEEDED</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">Wind</span>
+                <span class="gauge-param-v" style="color:var(--red)">55 mph</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">RH</span>
+                <span class="gauge-param-v" style="color:var(--red)">8%</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">FPI</span>
+                <span class="gauge-param-v" style="color:var(--red)">EXTREME</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER IMPACT GAUGE -->
+      <div class="gauge-card">
+        <div class="gauge-title">Customer Impact Score · De-Energization Harm</div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" width="110" height="70" viewBox="0 0 110 70">
+            <defs>
+              <linearGradient id="ig" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#2ecc8a"/>
+                <stop offset="50%" stop-color="#4db8ff"/>
+                <stop offset="100%" stop-color="#f5a623"/>
+              </linearGradient>
+            </defs>
+            <path d="M10 65 A50 50 0 0 1 100 65" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10" stroke-linecap="round"/>
+            <!-- 34% fill -->
+            <path d="M10 65 A50 50 0 0 1 100 65" fill="none" stroke="url(#ig)" stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="157" stroke-dashoffset="104"/>
+            <!-- Needle at 34% -->
+            <line x1="55" y1="65" x2="20" y2="47" stroke="#4db8ff" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="55" cy="65" r="4" fill="#4db8ff"/>
+            <text x="8" y="76" font-family="JetBrains Mono" font-size="8" fill="rgba(255,255,255,.3)">0</text>
+            <text x="97" y="76" font-family="JetBrains Mono" font-size="8" fill="rgba(255,255,255,.3)">100</text>
+          </svg>
+          <div class="gauge-info">
+            <div class="gauge-score" style="color:var(--blue)">34</div>
+            <div class="gauge-grade" style="color:var(--blue);letter-spacing:.12em">MODERATE</div>
+            <div class="gauge-params">
+              <div class="gauge-param">
+                <span class="gauge-param-k">Mitigated</span>
+                <span class="gauge-param-v" style="color:var(--green)">~193,787</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">CRCs Open</span>
+                <span class="gauge-param-v" style="color:var(--green)">YES</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">AFN Plan</span>
+                <span class="gauge-param-v" style="color:var(--green)">ACTIVE</span>
+              </div>
+              <div class="gauge-param">
+                <span class="gauge-param-k">R/B Ratio</span>
+                <span class="gauge-param-v" style="color:var(--amber)">2.56×</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding:7px 9px;background:rgba(255,69,69,.06);border:1px solid rgba(255,69,69,.15);font-family:var(--mono);font-size:9px;color:rgba(255,160,160,.8);line-height:1.6">
+          CFPD threshold ≥1.0 on all 16 TPs · Decision: PROCEED · EOC Commander + Grid Ops · 2024-10-17 14:32 PST
+        </div>
+      </div>
+    </div>
+
+    <!-- MITIGATION -->
+    <div class="mit-card">
+      <div class="sec" style="margin-bottom:0">
+        <span>Mitigation Effectiveness — Customers Protected from De-Energization</span>
+        <span class="sec-meta">~193,787 total · 91.8% scope reduction</span>
+      </div>
+      <div class="mit-rows">
+        <div class="mit-row">
+          <div class="mit-label">Distribution sectionalization</div>
+          <div class="mit-bar-wrap"><div class="mit-bar" style="width:99.4%;animation-delay:.1s"></div></div>
+          <div class="mit-val">192,594</div>
+        </div>
+        <div class="mit-row">
+          <div class="mit-label">Distribution switching</div>
+          <div class="mit-bar-wrap"><div class="mit-bar" style="width:0.43%;animation-delay:.2s;background:var(--blue)"></div></div>
+          <div class="mit-val" style="color:var(--blue)">825</div>
+        </div>
+        <div class="mit-row">
+          <div class="mit-label">Temporary microgrids</div>
+          <div class="mit-bar-wrap"><div class="mit-bar" style="width:0.18%;animation-delay:.3s;background:var(--amber)"></div></div>
+          <div class="mit-val" style="color:var(--amber)">352</div>
+        </div>
+        <div class="mit-row">
+          <div class="mit-label">Backup power support</div>
+          <div class="mit-bar-wrap"><div class="mit-bar" style="width:0.008%;animation-delay:.4s;background:var(--violet)"></div></div>
+          <div class="mit-val" style="color:var(--violet)">16</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="sec">
+      <span>Grid Footprint · De-Energized Zones</span>
+      <span class="sec-meta">NorCal Service Territory · Simplified</span>
+    </div>
+    <div class="map-card">
+      <canvas class="map-canvas" id="mapCanvas"></canvas>
+      <div class="map-corner">PG&amp;E Service Territory</div>
+      <div class="map-overlay">
+        <div class="map-leg"><div class="map-dot" style="background:var(--red);box-shadow:0 0 6px var(--red-glow)"></div>De-Energized</div>
+        <div class="map-leg"><div class="map-dot" style="background:var(--amber)"></div>Watch</div>
+        <div class="map-leg"><div class="map-dot" style="background:var(--blue)"></div>Monitor</div>
+        <div class="map-leg"><div class="map-dot" style="background:var(--green)"></div>Clear</div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div class="sec">
+      <span>CPUC Notification Timeline</span>
+      <span class="sec-meta">D.21-06-014 · Min. 2hr advance notice required</span>
+    </div>
+    <div class="tl-card">
+      <div class="tl-track">
+        <div class="tl-bg"></div>
+        <div class="tl-now-line"><div class="tl-now-label">NOW</div></div>
+        <div id="tlEvents"></div>
+        <!-- Axis ticks -->
+        <div class="tl-tick" style="left:0%">T-72h</div>
+        <div class="tl-tick" style="left:17%">T-48h</div>
+        <div class="tl-tick" style="left:33%">T-24h</div>
+        <div class="tl-tick" style="left:50%">T-12h</div>
+        <div class="tl-tick" style="left:60%">T-0</div>
+        <div class="tl-tick" style="left:73%">T+6h</div>
+        <div class="tl-tick" style="left:87%">T+12h</div>
+        <div class="tl-tick" style="left:100%">T+24h</div>
+      </div>
+      <div class="tl-compliance">
+        <div class="tl-comp-note">Initial notif Oct 14 18:00 · Secondary Oct 15 14:00 · Final Oct 17 12:15 · All ≥2hr advance</div>
+        <div class="tl-comp-status">⚠ PARTIAL — 222 Notification Failures</div>
+      </div>
+    </div>
+
+    <!-- HISTORICAL -->
+    <div class="sec">
+      <span>Historical PSPS Events · PG&amp;E 2019–2024</span>
+      <span class="sec-meta">Customers de-energized (thousands) · Source: CPUC / Post-Season Reports</span>
+    </div>
+    <div class="hist-card">
+      <div class="hist-bars" id="histBars"></div>
+      <div style="font-family:var(--mono);font-size:8px;color:var(--t2);margin-top:8px">
+        * Sectionalization technology reduced scope 91%+ vs 2019–2020 peaks. 2022: No de-energization events.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+
+    <!-- CIRCUIT DETAIL -->
+    <div class="p-hdr">
+      <div class="p-hdr-title">TP Detail</div>
+      <div class="p-hdr-badge" id="selectedId">KDAL-115</div>
+    </div>
+    <div id="detailPanel"></div>
+
+    <!-- COMPLIANCE -->
+    <div class="p-hdr" style="position:relative;top:auto">
+      <div class="p-hdr-title">CPUC Compliance · D.21-06-014</div>
+      <div class="p-hdr-badge" id="compScore"></div>
+    </div>
+    <div id="compList"></div>
+
+    <!-- NOTIFICATION LOG -->
+    <div class="p-hdr" style="position:relative;top:auto">
+      <div class="p-hdr-title">EOC Event Log</div>
+      <div style="display:flex;align-items:center;gap:5px">
+        <div class="eoc-dot" style="width:4px;height:4px"></div>
+        <span style="font-family:var(--mono);font-size:8px;color:var(--t2)">Live</span>
+      </div>
+    </div>
+    <div id="notifLog"></div>
+
+  </div>
+</div>
+
+<!-- PORTFOLIO NOTE -->
+<div class="portfolio">
+  <div class="portfolio-name">Portfolio · Eddie Valdivia</div>
+  <div class="portfolio-desc">PSPS domain fluency &amp; EOC product thinking · Data: PG&amp;E 2024 Post-Season Report + CPUC filings</div>
+</div>
+
+<script>
+// ── CLOCK ──
+function tick(){
+  const t=new Date().toLocaleTimeString('en-US',{hour12:false,timeZone:'America/Los_Angeles'});
+  document.getElementById('clock').textContent=t+' PST';
+}
+tick();setInterval(tick,1000);
+
+// ── CIRCUIT DATA ──
+const TPS=[
+  {id:'KDAL-115',county:'Napa',status:'de',customers:2341,mbl:187,wind:67,rh:7,fpi:'Extreme',risk:91,restore:'Oct 20 08:00'},
+  {id:'SMRN-022',county:'Sonoma',status:'de',customers:3102,mbl:241,wind:72,rh:6,fpi:'Extreme',risk:94,restore:'Oct 20 09:00'},
+  {id:'LKPT-088',county:'Lake',status:'de',customers:1876,mbl:134,wind:58,rh:9,fpi:'Extreme',risk:87,restore:'Oct 19 22:00'},
+  {id:'BTTE-203',county:'Butte',status:'de',customers:892,mbl:67,wind:61,rh:8,fpi:'Extreme',risk:89,restore:'Oct 20 06:00'},
+  {id:'MDNO-178',county:'Mendocino',status:'de',customers:1688,mbl:112,wind:64,rh:8,fpi:'Extreme',risk:90,restore:'Oct 20 10:00'},
+  {id:'YKMA-047',county:'Yolo',status:'watch',customers:4211,mbl:312,wind:44,rh:14,fpi:'Very High',risk:72,restore:'Monitor'},
+  {id:'CVDR-119',county:'Colusa',status:'watch',customers:1654,mbl:98,wind:41,rh:16,fpi:'Very High',risk:68,restore:'Monitor'},
+  {id:'AMDR-267',county:'Amador',status:'watch',customers:891,mbl:54,wind:47,rh:13,fpi:'Very High',risk:74,restore:'Monitor'},
+  {id:'SHST-331',county:'Shasta',status:'monitor',customers:2987,mbl:201,wind:33,rh:22,fpi:'High',risk:54,restore:'Stable'},
+  {id:'TRNY-056',county:'Trinity',status:'monitor',customers:743,mbl:41,wind:29,rh:28,fpi:'High',risk:48,restore:'Stable'},
+  {id:'ELVD-082',county:'El Dorado',status:'monitor',customers:2104,mbl:156,wind:36,rh:20,fpi:'High',risk:58,restore:'Stable'},
+  {id:'PLSR-112',county:'Plumas',status:'monitor',customers:887,mbl:55,wind:31,rh:24,fpi:'High',risk:52,restore:'Stable'},
+  {id:'GRVL-092',county:'Glenn',status:'clear',customers:1203,mbl:77,wind:18,rh:38,fpi:'Moderate',risk:22,restore:'Clear'},
+  {id:'MRCD-044',county:'Merced',status:'clear',customers:3341,mbl:267,wind:12,rh:45,fpi:'Low',risk:11,restore:'Clear'},
+  {id:'PLCR-139',county:'Placer',status:'clear',customers:5102,mbl:398,wind:15,rh:42,fpi:'Low',risk:14,restore:'Clear'},
+  {id:'NEVA-071',county:'Nevada',status:'clear',customers:1456,mbl:89,wind:11,rh:47,fpi:'Low',risk:9,restore:'Clear'},
+];
+
+const SL={de:'DE-ENERGIZED',watch:'WATCH',monitor:'MONITOR',clear:'CLEAR'};
+const SC={de:'cb-de',watch:'cb-watch',monitor:'cb-monitor',clear:'cb-clear'};
+const CC={de:'s-de',watch:'s-watch',monitor:'s-monitor',clear:'s-clear'};
+const VC={de:'var(--red)',watch:'var(--amber)',monitor:'var(--blue)',clear:'var(--green)'};
+
+let sel=0;
+
+function renderList(){
+  document.getElementById('circuitList').innerHTML=TPS.map((t,i)=>`
+    <div class="c-item ${CC[t.status]}${i===sel?' active':''}" onclick="selectTP(${i})">
+      <div class="c-row1">
+        <span class="c-name">${t.id}</span>
+        <span class="c-badge ${SC[t.status]}">${SL[t.status]}</span>
+      </div>
+      <div class="c-meta">
+        <span>${t.county}</span>
+        <span>${t.customers.toLocaleString()} cust</span>
+        <span style="color:${t.wind>50?'var(--red)':t.wind>35?'var(--amber)':'var(--t2)'}">${t.wind}mph</span>
+        <span style="color:${t.rh<12?'var(--red)':t.rh<25?'var(--amber)':'var(--t2)'}">RH ${t.rh}%</span>
+      </div>
+      <div class="c-spark">
+        <div class="c-spark-fill" style="width:${t.risk}%;background:${VC[t.status]}"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectTP(i){
+  sel=i;renderList();
+  const t=TPS[i];
+  document.getElementById('selectedId').textContent=t.id;
+
+  const wc=t.wind>50?'var(--red)':t.wind>35?'var(--amber)':'var(--green)';
+  const rc=t.rh<12?'var(--red)':t.rh<25?'var(--amber)':'var(--green)';
+
+  document.getElementById('detailPanel').innerHTML=`
+    <div class="d-section">
+      <div class="d-title">${t.county} County · ${SL[t.status]}</div>
+      <div class="d-grid">
+        <div class="d-field">
+          <div class="d-key">Customers</div>
+          <div class="d-val" style="color:${VC[t.status]}">${t.customers.toLocaleString()}</div>
+        </div>
+        <div class="d-field">
+          <div class="d-key">MBL / AFN</div>
+          <div class="d-val" style="color:var(--amber)">${t.mbl}</div>
+        </div>
+        <div class="d-field">
+          <div class="d-key">Wind Speed</div>
+          <div class="d-val" style="color:${wc}">${t.wind} mph</div>
+        </div>
+        <div class="d-field">
+          <div class="d-key">Rel. Humidity</div>
+          <div class="d-val" style="color:${rc}">${t.rh}%</div>
+        </div>
+        <div class="d-field">
+          <div class="d-key">FPI Rating</div>
+          <div class="d-val" style="color:${VC[t.status]};font-size:11px">${t.fpi}</div>
+        </div>
+        <div class="d-field">
+          <div class="d-key">Risk Score</div>
+          <div class="d-val" style="color:${VC[t.status]}">${t.risk}<span style="font-size:10px;color:var(--t2)">/100</span></div>
+        </div>
+      </div>
+      <div style="font-family:var(--mono);font-size:9px;color:var(--t2);background:var(--s2);padding:6px 8px">
+        Est. restore: <span style="color:var(--t0)">${t.restore}</span>
+      </div>
+    </div>
+    <div class="actions">
+      ${t.status==='de'?`<button class="act act-primary">⚡ Confirm De-energization Log</button>`:''}
+      ${t.status==='watch'?`<button class="act act-warn">⚠ Escalate to De-energization</button>`:''}
+      <button class="act">📢 Send Notification Wave</button>
+      <button class="act">🏕 Activate CRC</button>
+      <button class="act">🔄 Re-evaluate TP Scope</button>
+      <button class="act">📋 Log EOC Decision</button>
+    </div>
+  `;
+}
+
+// ── COMPLIANCE ──
+const COMP=[
+  {s:'pass',label:'Initial notification ≥72hr advance',note:'Sent Oct 14 18:00 PST'},
+  {s:'pass',label:'Secondary notification ≥48hr advance',note:'Sent Oct 15 14:00 PST'},
+  {s:'pass',label:'Final notification ≥2hr advance',note:'Sent Oct 17 12:15 PST'},
+  {s:'fail',label:'All customers notified pre-event',note:'222 missed: 169 failures + 53 no valid contact · Sec 5.5'},
+  {s:'pass',label:'Medical Baseline customers notified',note:'3-channel outreach · Backup resources dispatched'},
+  {s:'pass',label:'Public Safety Partners contacted',note:'CAL FIRE, OES, all counties notified'},
+  {s:'pass',label:'Community Resource Centers open',note:'CRCs active in PSPS footprint'},
+  {s:'pend',label:'Post-event report (72hr deadline)',note:'Due Oct 23 14:32 PST'},
+  {s:'pend',label:'Damage assessment complete',note:'Field crews deployed'},
+  {s:'pend',label:'Restoration notification sent',note:'Awaiting all-clear signal'},
+];
+
+function renderCompliance(){
+  const pass=COMP.filter(c=>c.s==='pass').length;
+  const fail=COMP.filter(c=>c.s==='fail').length;
+  document.getElementById('compScore').textContent=`${pass}P · ${fail}F`;
+  document.getElementById('compScore').style.color=fail>0?'var(--red)':'var(--green)';
+
+  document.getElementById('compList').innerHTML=COMP.map(c=>`
+    <div class="comp-item">
+      <div class="comp-indicator ${c.s==='pass'?'ci-pass':c.s==='fail'?'ci-fail':'ci-pend'}">
+        ${c.s==='pass'?'✓':c.s==='fail'?'✗':'○'}
+      </div>
+      <div class="comp-body">
+        <div class="comp-label">${c.label}</div>
+        <div class="comp-note">${c.note}</div>
+      </div>
+      <div class="comp-stat ${c.s==='pass'?'cs-p':c.s==='fail'?'cs-f':'cs-n'}">
+        ${c.s==='pass'?'PASS':c.s==='fail'?'FAIL':'PEND'}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── NOTIFICATION LOG ──
+const NOTIFS=[
+  {cls:'n-alert',tag:'nt-alert',label:'ALERT',time:'16:41 PST',body:'222 customers received no pre-event notification — 169 failures + 53 invalid contact.',detail:'Sec 5.5 root cause logged · Corrective action initiated · CPUC review required'},
+  {cls:'n-warn',tag:'nt-warn',label:'WARN',time:'16:28 PST',body:'Wind escalating beyond forecast on YKMA-047. CFPD threshold breach imminent.',detail:'De-energization evaluation initiated · Re-assess in T+30min'},
+  {cls:'n-ok',tag:'nt-ok',label:'OK',time:'15:55 PST',body:'CRC — Napa Fairgrounds operational. 47 customers checked in.',detail:'Capacity 500 · Medical station active · ADA accessible'},
+  {cls:'n-info',tag:'nt-info',label:'INFO',time:'15:33 PST',body:'Distribution sectionalization — KDAL-115 sub-zone 3 restored.',detail:'214 customers restored · Footprint reduced'},
+  {cls:'n-ok',tag:'nt-ok',label:'OK',time:'15:10 PST',body:'LKPT-088 de-energization complete. Crews confirmed clear.',detail:'134 MBL customers notified · 3-channel confirmed'},
+  {cls:'n-warn',tag:'nt-warn',label:'WARN',time:'14:58 PST',body:'AMDR-267 approaching CFPD threshold 1.0. Watch elevated.',detail:'Re-evaluation T+30min · Scope review initiated'},
+  {cls:'n-ok',tag:'nt-ok',label:'OK',time:'14:45 PST',body:'SMRN-022 de-energization complete.',detail:'3,102 customers · 241 MBL notified · 3 channels'},
+  {cls:'n-info',tag:'nt-info',label:'INFO',time:'14:32 PST',body:'EOC activated. KDAL-115 de-energization initiated.',detail:'EOC Commander + Grid Ops decision logged · CFPD ≥1.0 confirmed'},
+];
+
+function renderNotifs(){
+  document.getElementById('notifLog').innerHTML=NOTIFS.map(n=>`
+    <div class="notif ${n.cls}">
+      <div class="notif-hdr">
+        <span class="notif-tag ${n.tag}">${n.label}</span>
+        <span class="notif-time">${n.time}</span>
+      </div>
+      <div class="notif-body">${n.body}</div>
+      <div class="notif-detail">${n.detail}</div>
+    </div>
+  `).join('');
+}
+
+// ── TIMELINE ──
+function renderTimeline(){
+  const events=[
+    {left:3,w:6,label:'NWS Alert',bg:'rgba(77,184,255,.25)',color:'var(--blue)'},
+    {left:14,w:5,label:'72hr Notif',bg:'rgba(46,204,138,.25)',color:'var(--green)'},
+    {left:27,w:4,label:'48hr Notif',bg:'rgba(46,204,138,.25)',color:'var(--green)'},
+    {left:40,w:4,label:'Final Notif',bg:'rgba(46,204,138,.25)',color:'var(--green)'},
+    {left:48,w:13,label:'De-energized',bg:'rgba(255,69,69,.22)',color:'var(--red)'},
+  ];
+  document.getElementById('tlEvents').innerHTML=events.map(e=>`
+    <div class="tl-segment" style="left:${e.left}%;width:${e.w}%;background:${e.bg};color:${e.color};font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:.04em;padding:0 4px">
+      ${e.label}
+    </div>
+  `).join('');
+}
+
+// ── HISTORICAL CHART ──
+const HIST=[
+  {l:"Oct '19",v:738,c:'var(--red-d)'},
+  {l:"Nov '19",v:930,c:'var(--red)'},
+  {l:"Oct '20",v:345,c:'var(--red-d)'},
+  {l:"Sep '20",v:172,c:'rgba(255,69,69,.6)'},
+  {l:"Sep '21",v:51,c:'var(--amber)'},
+  {l:"Dec '21",v:38,c:'rgba(245,166,35,.7)'},
+  {l:"2022",v:0,c:'var(--green)'},
+  {l:"Aug '23",v:2,c:'var(--blue)'},
+  {l:"Sep '23",v:0.4,c:'rgba(77,184,255,.6)'},
+  {l:"Dec '23",v:12,c:'var(--blue)'},
+  {l:"Jul '24",v:0.2,c:'var(--green)'},
+  {l:"Oct '24",v:17.4,c:'var(--amber)'},
+];
+
+function renderHist(){
+  const max=Math.max(...HIST.map(h=>h.v));
+  document.getElementById('histBars').innerHTML=HIST.map(h=>`
+    <div class="h-col">
+      <div class="h-bar" style="height:${Math.max(2,(h.v/max)*82)}px;background:${h.c};border-top:1px solid ${h.c};box-shadow:0 0 6px ${h.c}33" data-tip="${h.v===0?'No event':h.v+'K'}"></div>
+      <div class="h-label">${h.l}</div>
+    </div>
+  `).join('');
+}
+
+// ── MAP ──
+function drawMap(){
+  const cv=document.getElementById('mapCanvas');
+  const ctx=cv.getContext('2d');
+  cv.width=cv.offsetWidth;cv.height=240;
+
+  // Deep space bg
+  ctx.fillStyle='#060a12';
+  ctx.fillRect(0,0,cv.width,cv.height);
+
+  // Fine grid
+  ctx.strokeStyle='rgba(77,184,255,.04)';ctx.lineWidth=.5;
+  for(let x=0;x<cv.width;x+=32){
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cv.height);ctx.stroke();
+  }
+  for(let y=0;y<cv.height;y+=32){
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cv.width,y);ctx.stroke();
+  }
+
+  // Topographic contour lines (atmosphere)
+  ctx.strokeStyle='rgba(77,184,255,.05)';ctx.lineWidth=1;
+  const contours=[[60,180,400,50],[80,120,380,90],[50,200,420,30]];
+  contours.forEach(([x1,y1,x2,y2])=>{
+    ctx.beginPath();ctx.moveTo(x1,y1);
+    ctx.bezierCurveTo(x1+80,y1-40,x2-80,y2-30,x2,y2);
+    ctx.stroke();
+  });
+
+  // Service territory outline — more accurate NorCal shape
+  const outline=[
+    [75,35],[200,20],[350,15],[500,25],[560,75],[590,130],
+    [575,190],[520,230],[400,248],[260,252],[130,240],[65,190],[45,120],[75,35]
+  ];
+  ctx.beginPath();
+  ctx.moveTo(outline[0][0],outline[0][1]);
+  outline.forEach(p=>ctx.lineTo(p[0],p[1]));
+  ctx.closePath();
+  ctx.strokeStyle='rgba(77,184,255,.15)';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='rgba(10,18,32,.4)';ctx.fill();
+
+  // Time-Place zones with pulse effect on de-energized
+  const zones=[
+    {x:175,y:75,r:26,s:'de',label:'SMRN'},
+    {x:255,y:65,r:21,s:'de',label:'KDAL'},
+    {x:138,y:125,r:17,s:'de',label:'MDNO'},
+    {x:335,y:105,r:19,s:'de',label:'LKPT'},
+    {x:415,y:95,r:15,s:'de',label:'BTTE'},
+    {x:300,y:155,r:23,s:'watch',label:'YKMA'},
+    {x:195,y:165,r:17,s:'watch',label:'CVDR'},
+    {x:375,y:175,r:19,s:'watch',label:'AMDR'},
+    {x:455,y:145,r:21,s:'monitor',label:'SHST'},
+    {x:145,y:205,r:15,s:'monitor',label:'TRNY'},
+    {x:435,y:195,r:17,s:'monitor',label:'ELVD'},
+    {x:355,y:218,r:14,s:'monitor',label:'PLSR'},
+    {x:265,y:205,r:15,s:'clear',label:'GRVL'},
+    {x:345,y:232,r:19,s:'clear',label:'MRCD'},
+    {x:485,y:208,r:21,s:'clear',label:'PLCR'},
+    {x:400,y:235,r:14,s:'clear',label:'NEVA'},
+  ];
+
+  const colors={
+    de:{fill:'rgba(255,69,69,.12)',stroke:'rgba(255,69,69,.7)',text:'#ff7070',glow:'rgba(255,69,69,.35)'},
+    watch:{fill:'rgba(245,166,35,.1)',stroke:'rgba(245,166,35,.6)',text:'#f5a623',glow:'rgba(245,166,35,.2)'},
+    monitor:{fill:'rgba(77,184,255,.08)',stroke:'rgba(77,184,255,.5)',text:'#4db8ff',glow:'rgba(77,184,255,.15)'},
+    clear:{fill:'rgba(46,204,138,.07)',stroke:'rgba(46,204,138,.4)',text:'#2ecc8a',glow:'transparent'},
+  };
+
+  zones.forEach(z=>{
+    const c=colors[z.s];
+    // Glow ring for active zones
+    if(z.s==='de'){
+      const grad=ctx.createRadialGradient(z.x,z.y,z.r*.6,z.x,z.y,z.r*1.8);
+      grad.addColorStop(0,c.glow);
+      grad.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(z.x,z.y,z.r*1.8,0,Math.PI*2);
+      ctx.fillStyle=grad;ctx.fill();
+    }
+    // Zone fill
+    ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);
+    ctx.fillStyle=c.fill;ctx.fill();
+    ctx.strokeStyle=c.stroke;ctx.lineWidth=1;ctx.stroke();
+    // Label
+    ctx.fillStyle=c.text;
+    ctx.font=`500 9px 'JetBrains Mono',monospace`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(z.label,z.x,z.y);
+  });
+}
+
+// ── INIT ──
+renderList();
+selectTP(0);
+renderCompliance();
+renderNotifs();
+renderTimeline();
+renderHist();
+setTimeout(drawMap,100);
+
+window.addEventListener('resize',()=>setTimeout(drawMap,50));
+</script>
+</body>
+</html>
